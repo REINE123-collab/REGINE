@@ -1,0 +1,778 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Attendance Monitoring System</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6f4;color:#263b33}
+header{background:#174c3b;color:white;padding:18px 25px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h2{margin:0}
+.container{max-width:1250px;margin:25px auto;padding:0 15px}
+.card{background:white;padding:20px;border-radius:9px;margin-bottom:18px;box-shadow:0 2px 8px #0000000c}
+h3{color:#174c3b;margin-top:0}
+input,select,button{padding:11px;border:1px solid #cbd8d0;border-radius:6px;font-size:14px}
+input,select{width:100%;margin-top:6px}
+button{background:#174c3b;color:white;border:0;cursor:pointer;margin:4px}
+button:hover{background:#236b52}
+button.secondary{background:#64746c}
+button.danger{background:#b83d3d}
+button.gold{background:#a77920}
+label{display:block;font-weight:bold;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.stat{background:#e9f4ed;padding:18px;border-radius:8px}
+.stat strong{font-size:26px;display:block;color:#174c3b}
+table{width:100%;border-collapse:collapse;margin-top:12px;min-width:650px}
+th,td{padding:11px;border-bottom:1px solid #e3e9e5;text-align:left;font-size:13px}
+th{background:#e9f1ec;color:#174c3b}
+.tablewrap{overflow-x:auto}
+nav{display:flex;gap:5px;flex-wrap:wrap;background:#fff;padding:10px}
+nav button{margin:2px}
+.page{display:none}
+.page.active{display:block}
+#reader{max-width:500px;margin:15px auto}
+#pairQR{display:flex;justify-content:center;padding:20px}
+.notice{background:#e8f5eb;padding:12px;border-radius:6px;color:#185c3b;margin:12px 0}
+.warning{background:#fff3d9;padding:12px;border-radius:6px;color:#78540d;margin:12px 0}
+.small{font-size:12px;color:#68776e}
+.center{text-align:center}
+.qrbox{display:inline-block;padding:12px;border:1px solid #ddd;margin:8px;text-align:center;background:white}
+.qrbox img{margin:auto}
+.hidden{display:none}
+@media(max-width:600px){
+ header{padding:15px}
+ .container{margin:12px auto}
+ .card{padding:14px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>QR Attendance Monitoring System</h2>
+  <span id="headerUser">Administrator</span>
+</header>
+
+<nav id="navigation" class="hidden">
+  <button onclick="showPage('dashboard')">Dashboard</button>
+  <button onclick="showPage('students')">Students</button>
+  <button onclick="showPage('devices')">Scanning Devices</button>
+  <button onclick="showPage('scanner')">QR Scanner</button>
+  <button onclick="showPage('schedules')">Schedules</button>
+  <button onclick="showPage('records')">Attendance Records</button>
+  <button class="danger" onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+
+<!-- LOGIN -->
+<section id="login" class="page active">
+  <div class="card" style="max-width:420px;margin:60px auto">
+    <h2 class="center">Administrator Login</h2>
+    <label>Username</label>
+    <input id="username" value="admin">
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Enter password">
+    <button style="width:100%;margin-top:18px" onclick="login()">LOGIN</button>
+    <p class="small center">Default username: admin | Password: admin123</p>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="page">
+  <div class="card">
+    <h2>Dashboard</h2>
+    <p>School QR Code Attendance Monitoring System</p>
+    <div class="stats">
+      <div class="stat">Registered Students<strong id="totalStudents">0</strong></div>
+      <div class="stat">Registered Devices<strong id="totalDevices">0</strong></div>
+      <div class="stat">Attendance Today<strong id="todayRecords">0</strong></div>
+      <div class="stat">Total Attendance<strong id="allRecords">0</strong></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Quick Actions</h3>
+    <button onclick="showPage('students')">Manage Students</button>
+    <button onclick="showPage('devices')">Manage Devices</button>
+    <button onclick="showPage('scanner')">Open QR Scanner</button>
+    <button onclick="showPage('records')">View Attendance</button>
+  </div>
+</section>
+
+<!-- STUDENTS -->
+<section id="students" class="page">
+  <div class="card">
+    <h2>Student Management</h2>
+    <div class="grid">
+      <div>
+        <label>Student ID</label>
+        <input id="studentId" placeholder="e.g. 2026-001">
+      </div>
+      <div>
+        <label>Full Name</label>
+        <input id="studentName" placeholder="Student name">
+      </div>
+      <div>
+        <label>Course</label>
+        <input id="studentCourse" placeholder="e.g. BSIT">
+      </div>
+      <div>
+        <label>Year Level</label>
+        <select id="studentYear">
+          <option>1st Year</option><option>2nd Year</option>
+          <option>3rd Year</option><option>4th Year</option>
+        </select>
+      </div>
+      <div>
+        <label>Section</label>
+        <input id="studentSection" placeholder="e.g. 4F">
+      </div>
+    </div>
+    <button onclick="addStudent()">+ ADD STUDENT</button>
+    <button class="secondary" onclick="clearStudentForm()">CLEAR</button>
+  </div>
+
+  <div class="card">
+    <h3>Import and Export Students</h3>
+    <p class="small">Import an Excel file with columns: Student ID, Name, Course, Year, Section.</p>
+    <input type="file" id="studentFile" accept=".xlsx,.xls,.csv">
+    <button onclick="importStudents()">IMPORT EXCEL</button>
+    <button onclick="downloadStudents()">DOWNLOAD EXCEL WITH QR CODES</button>
+    <button class="secondary" onclick="downloadTemplate()">DOWNLOAD TEMPLATE</button>
+  </div>
+
+  <div class="card">
+    <h3>Student List</h3>
+    <input id="studentSearch" placeholder="Search student..." oninput="renderStudents()">
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Student ID</th><th>Name</th><th>Course</th><th>Year</th><th>Section</th><th>QR Code</th><th>Action</th></tr></thead>
+        <tbody id="studentTable"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- DEVICES -->
+<section id="devices" class="page">
+  <div class="card">
+    <h2>Register a Scanning Device</h2>
+    <p class="small">Create a device pairing QR code. Scan it using another phone to open the attendance scanner page.</p>
+
+    <div class="grid">
+      <div>
+        <label>Device Name</label>
+        <input id="deviceName" placeholder="e.g. Main Gate Phone">
+      </div>
+      <div>
+        <label>Scanning Permission</label>
+        <select id="devicePermission">
+          <option value="BOTH">TIME IN and TIME OUT</option>
+          <option value="IN">TIME IN only</option>
+          <option value="OUT">TIME OUT only</option>
+        </select>
+      </div>
+    </div>
+
+    <button onclick="addDevice()">+ ADD DEVICE</button>
+    <button class="gold" onclick="generatePairingQR()">GENERATE DEVICE PAIRING QR CODE</button>
+
+    <div id="pairingArea" class="hidden">
+      <div class="notice">
+        <strong>Device Pairing QR Code</strong>
+        <p>Scan this code using the phone you want to use for attendance scanning.</p>
+        <div id="pairQR"></div>
+        <p id="pairDetails" class="center"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Registered Devices on This Browser</h3>
+    <div class="warning">
+      Device registrations are stored locally in this browser. Other phones have their own separate device list.
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Device Name</th><th>Permission</th><th>Status</th><th>Device ID</th><th>Action</th></tr></thead>
+        <tbody id="deviceTable"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- SCANNER -->
+<section id="scanner" class="page">
+  <div class="card">
+    <h2>Student QR Code Scanner</h2>
+
+    <div class="grid">
+      <div>
+        <label>Scanning Device</label>
+        <select id="scanDevice"></select>
+      </div>
+      <div>
+        <label>Attendance Action</label>
+        <select id="scanAction">
+          <option value="IN">TIME IN</option>
+          <option value="OUT">TIME OUT</option>
+        </select>
+      </div>
+      <div>
+        <label>Session</label>
+        <select id="scanSession">
+          <option value="Morning">Morning</option>
+          <option value="Afternoon">Afternoon</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="center">
+      <button onclick="startScanner()">START CAMERA SCANNER</button>
+      <button class="danger" onclick="stopScanner()">STOP CAMERA</button>
+    </div>
+    <div id="reader"></div>
+    <div id="scanMessage" class="notice center">Scanner is not running.</div>
+
+    <hr>
+    <h3>Manual Student ID Entry</h3>
+    <input id="manualID" placeholder="Enter or paste Student ID">
+    <button onclick="manualScan()">SUBMIT ATTENDANCE</button>
+  </div>
+</section>
+
+<!-- SCHEDULES -->
+<section id="schedules" class="page">
+  <div class="card">
+    <h2>Attendance Schedule Settings</h2>
+    <p class="small">Set the permitted time window for every attendance action.</p>
+    <div class="grid">
+      <div>
+        <h3>Morning TIME IN</h3>
+        <label>Start Time</label><input type="time" id="morningInStart">
+        <label>End Time</label><input type="time" id="morningInEnd">
+      </div>
+      <div>
+        <h3>Morning TIME OUT</h3>
+        <label>Start Time</label><input type="time" id="morningOutStart">
+        <label>End Time</label><input type="time" id="morningOutEnd">
+      </div>
+      <div>
+        <h3>Afternoon TIME IN</h3>
+        <label>Start Time</label><input type="time" id="afternoonInStart">
+        <label>End Time</label><input type="time" id="afternoonInEnd">
+      </div>
+      <div>
+        <h3>Afternoon TIME OUT</h3>
+        <label>Start Time</label><input type="time" id="afternoonOutStart">
+        <label>End Time</label><input type="time" id="afternoonOutEnd">
+      </div>
+    </div>
+    <button onclick="saveSchedules()">SAVE SCHEDULES</button>
+  </div>
+</section>
+
+<!-- RECORDS -->
+<section id="records" class="page">
+  <div class="card">
+    <h2>Attendance Records</h2>
+    <div class="grid">
+      <input id="recordSearch" placeholder="Search student..." oninput="renderRecords()">
+      <input id="recordDate" type="date" onchange="renderRecords()">
+      <select id="recordType" onchange="renderRecords()">
+        <option value="">All Attendance Types</option>
+        <option>TIME IN</option><option>TIME OUT</option>
+      </select>
+    </div>
+    <button onclick="exportRecords()">DOWNLOAD ATTENDANCE EXCEL</button>
+    <button class="danger" onclick="clearRecords()">CLEAR ALL RECORDS</button>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Student ID</th><th>Name</th><th>Course</th><th>Year/Section</th><th>Action</th><th>Session</th><th>Device</th></tr></thead>
+        <tbody id="recordTable"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+const KEY = {
+ students:"qrams_students",
+ records:"qrams_records",
+ devices:"qrams_devices",
+ settings:"qrams_settings"
+};
+
+let students = JSON.parse(localStorage.getItem(KEY.students)||"[]");
+let records = JSON.parse(localStorage.getItem(KEY.records)||"[]");
+let devices = JSON.parse(localStorage.getItem(KEY.devices)||"[]");
+let scanner = null;
+let lastScan = "";
+let lastScanTime = 0;
+
+let settings = JSON.parse(localStorage.getItem(KEY.settings)||"null") || {
+ morningInStart:"07:00",morningInEnd:"08:00",
+ morningOutStart:"12:00",morningOutEnd:"13:00",
+ afternoonInStart:"12:30",afternoonInEnd:"13:30",
+ afternoonOutStart:"17:00",afternoonOutEnd:"18:00"
+};
+
+function saveAll(){
+ localStorage.setItem(KEY.students,JSON.stringify(students));
+ localStorage.setItem(KEY.records,JSON.stringify(records));
+ localStorage.setItem(KEY.devices,JSON.stringify(devices));
+ localStorage.setItem(KEY.settings,JSON.stringify(settings));
+}
+
+function login(){
+ if(document.getElementById("username").value==="admin" &&
+    document.getElementById("password").value==="admin123"){
+  sessionStorage.setItem("qrams_login","yes");
+  document.getElementById("navigation").classList.remove("hidden");
+  showPage("dashboard");
+ }else alert("Incorrect username or password.");
+}
+
+function logout(){
+ stopScanner();
+ sessionStorage.removeItem("qrams_login");
+ document.getElementById("navigation").classList.add("hidden");
+ showPage("login");
+}
+
+function showPage(id){
+ stopScanner();
+ document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ if(id==="dashboard")renderDashboard();
+ if(id==="students")renderStudents();
+ if(id==="devices"){renderDevices();renderPairingSelect();}
+ if(id==="scanner"){renderPairingSelect();renderScanDevices();}
+ if(id==="records")renderRecords();
+ if(id==="schedules")loadSchedules();
+}
+
+function renderDashboard(){
+ document.getElementById("totalStudents").textContent=students.length;
+ document.getElementById("totalDevices").textContent=devices.filter(d=>d.active).length;
+ const today=new Date().toLocaleDateString("en-CA");
+ document.getElementById("todayRecords").textContent=records.filter(r=>r.date===today).length;
+ document.getElementById("allRecords").textContent=records.length;
+}
+
+function clearStudentForm(){
+ ["studentId","studentName","studentCourse","studentSection"].forEach(id=>document.getElementById(id).value="");
+}
+
+function addStudent(){
+ const id=document.getElementById("studentId").value.trim();
+ const name=document.getElementById("studentName").value.trim();
+ const course=document.getElementById("studentCourse").value.trim();
+ const year=document.getElementById("studentYear").value;
+ const section=document.getElementById("studentSection").value.trim();
+
+ if(!id||!name||!course||!section)return alert("Please complete all student information.");
+ if(students.some(s=>s.id.toLowerCase()===id.toLowerCase()))return alert("Student ID already exists.");
+
+ students.push({id,name,course,year,section});
+ saveAll();clearStudentForm();renderStudents();renderDashboard();
+ alert("Student successfully added.");
+}
+
+function renderStudents(){
+ const q=(document.getElementById("studentSearch")?.value||"").toLowerCase();
+ const body=document.getElementById("studentTable");
+ body.innerHTML="";
+ students.filter(s=>(s.id+" "+s.name+" "+s.course+" "+s.section).toLowerCase().includes(q))
+ .forEach((s)=>{
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.course)}</td>
+  <td>${esc(s.year)}</td><td>${esc(s.section)}</td>
+  <td><button onclick="viewQR('${encodeURIComponent(s.id)}')">VIEW QR</button></td>
+  <td><button class="danger" onclick="deleteStudent('${encodeURIComponent(s.id)}')">DELETE</button></td>`;
+  body.appendChild(tr);
+ });
+}
+
+function deleteStudent(id){
+ id=decodeURIComponent(id);
+ if(!confirm("Delete this student?"))return;
+ students=students.filter(s=>s.id!==id);saveAll();renderStudents();renderDashboard();
+}
+
+function esc(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function makeQR(value,element,size=160){
+ element.innerHTML="";
+ new QRCode(element,{text:value,width:size,height:size,correctLevel:QRCode.CorrectLevel.H});
+}
+
+function viewQR(encoded){
+ const id=decodeURIComponent(encoded);
+ const s=students.find(x=>x.id===id);
+ if(!s)return;
+ const w=window.open("","_blank");
+ w.document.write(`<html><head><title>Student QR</title></head><body style="font-family:Arial;text-align:center;padding:30px">
+ <h2>${esc(s.name)}</h2><p>${esc(s.id)}</p><div id="qr"></div><p>${esc(s.course)} - ${esc(s.year)} ${esc(s.section)}</p>
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+ <script>new QRCode(document.getElementById('qr'),{text:${JSON.stringify(s.id)},width:220,height:220});<\/script>
+ <button onclick="print()">Print QR Code</button></body></html>`);
+ w.document.close();
+}
+
+function importStudents(){
+ const file=document.getElementById("studentFile").files[0];
+ if(!file)return alert("Select an Excel file first.");
+ const reader=new FileReader();
+ reader.onload=e=>{
+  const wb=XLSX.read(e.target.result,{type:"array"});
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});
+  let added=0;
+  rows.forEach(r=>{
+   const normalized={};
+   Object.keys(r).forEach(k=>normalized[k.toLowerCase().replace(/[^a-z]/g,"")]=r[k]);
+   const id=String(normalized.studentid||normalized.id||"").trim();
+   const name=String(normalized.name||normalized.fullname||"").trim();
+   if(!name)return;
+   const sid=id||("STU-"+Date.now()+"-"+Math.floor(Math.random()*10000));
+   if(students.some(s=>s.id===sid))return;
+   students.push({
+    id:sid,name,
+    course:String(normalized.course||"").trim(),
+    year:String(normalized.year||normalized.yearlevel||"").trim(),
+    section:String(normalized.section||"").trim()
+   });
+   added++;
+  });
+  saveAll();renderStudents();renderDashboard();
+  alert(added+" student(s) imported.");
+ };
+ reader.readAsArrayBuffer(file);
+}
+
+function downloadTemplate(){
+ const ws=XLSX.utils.aoa_to_sheet([["Student ID","Name","Course","Year","Section"]]);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Students");
+ XLSX.writeFile(wb,"Student_Template.xlsx");
+}
+
+async function downloadStudents(){
+ if(!students.length)return alert("No students to export.");
+ const wb=new ExcelJS.Workbook();
+ const ws=wb.addWorksheet("Students");
+ ws.columns=[
+  {header:"Student ID",key:"id",width:20},
+  {header:"Name",key:"name",width:30},
+  {header:"Course",key:"course",width:15},
+  {header:"Year",key:"year",width:15},
+  {header:"Section",key:"section",width:15},
+  {header:"QR Code",key:"qr",width:20}
+ ];
+ ws.getRow(1).font={bold:true};
+ for(let i=0;i<students.length;i++){
+  const s=students[i],row=ws.addRow({id:s.id,name:s.name,course:s.course,year:s.year,section:s.section});
+  row.height=85;
+  const canvas=document.createElement("canvas");
+  const holder=document.createElement("div");
+  new QRCode(holder,{text:s.id,width:120,height:120});
+  await new Promise(r=>setTimeout(r,80));
+  const img=holder.querySelector("img");
+  const image=img?img.src:holder.querySelector("canvas").toDataURL("image/png");
+  const data=image.split(",")[1];
+  const imageId=wb.addImage({base64:data,extension:"png"});
+  ws.addImage(imageId,{tl:{col:5,row:i+1},br:{col:6,row:i+2}});
+ }
+ const buffer=await wb.xlsx.writeBuffer();
+ const blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Students_With_QR_Codes.xlsx";a.click();
+ URL.revokeObjectURL(a.href);
+}
+
+function addDevice(){
+ const name=document.getElementById("deviceName").value.trim();
+ const permission=document.getElementById("devicePermission").value;
+ if(!name)return alert("Enter a device name.");
+ devices.push({id:"DEVICE-"+Math.random().toString(36).slice(2,10).toUpperCase(),name,permission,active:true});
+ saveAll();renderDevices();renderScanDevices();renderDashboard();
+ document.getElementById("deviceName").value="";
+ alert("Device registered in this browser.");
+}
+
+function generatePairingQR(){
+ const name=document.getElementById("deviceName").value.trim();
+ const permission=document.getElementById("devicePermission").value;
+ if(!name)return alert("Enter the device name first.");
+
+ const base=location.href.split("?")[0].split("#")[0];
+ const payload={
+  name,
+  permission,
+  token:"PAIR-"+Math.random().toString(36).slice(2,12).toUpperCase()
+ };
+ const url=base+"?pair="+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+ document.getElementById("pairingArea").classList.remove("hidden");
+ makeQR(url,document.getElementById("pairQR"),220);
+ document.getElementById("pairDetails").textContent="Device: "+name+" | Permission: "+permissionText(permission);
+}
+
+function permissionText(p){
+ return p==="IN"?"TIME IN only":p==="OUT"?"TIME OUT only":"TIME IN and TIME OUT";
+}
+
+function processPairing(){
+ const params=new URLSearchParams(location.search);
+ const encoded=params.get("pair");
+ if(!encoded)return;
+ try{
+  const payload=JSON.parse(decodeURIComponent(escape(atob(encoded))));
+  if(!payload.token||!payload.name)return;
+  const existing=devices.find(d=>d.id===payload.token);
+  if(!existing){
+   devices.push({id:payload.token,name:payload.name,permission:payload.permission||"BOTH",active:true});
+   saveAll();
+  }
+  document.body.innerHTML=`
+   <header><h2>QR Attendance System</h2></header>
+   <div class="container"><div class="card center">
+   <h2>Device Registration Successful</h2>
+   <div class="notice">This phone has been registered locally as a scanning device.</div>
+   <p><strong>${esc(payload.name)}</strong></p>
+   <p>Permission: ${esc(permissionText(payload.permission))}</p>
+   <p>Open the scanner below to begin.</p>
+   <button onclick="location.href=location.pathname">OPEN SCANNER</button>
+   </div></div>`;
+ }catch(e){alert("Invalid pairing QR code.");}
+}
+
+function renderDevices(){
+ const body=document.getElementById("deviceTable");
+ body.innerHTML="";
+ devices.forEach(d=>{
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td>${esc(d.name)}</td><td>${esc(permissionText(d.permission))}</td>
+  <td>${d.active?"Active":"Inactive"}</td><td>${esc(d.id)}</td>
+  <td><button onclick="toggleDevice('${d.id}')">${d.active?"DEACTIVATE":"ACTIVATE"}</button>
+  <button class="danger" onclick="removeDevice('${d.id}')">REMOVE</button></td>`;
+  body.appendChild(tr);
+ });
+}
+
+function toggleDevice(id){
+ const d=devices.find(x=>x.id===id);if(!d)return;
+ d.active=!d.active;saveAll();renderDevices();renderScanDevices();renderDashboard();
+}
+
+function removeDevice(id){
+ if(!confirm("Remove this device?"))return;
+ devices=devices.filter(d=>d.id!==id);saveAll();renderDevices();renderScanDevices();renderDashboard();
+}
+
+function renderScanDevices(){
+ const sel=document.getElementById("scanDevice");
+ if(!sel)return;
+ sel.innerHTML="";
+ devices.filter(d=>d.active).forEach(d=>{
+  const o=document.createElement("option");o.value=d.id;o.textContent=d.name+" ("+permissionText(d.permission)+")";sel.appendChild(o);
+ });
+}
+
+function renderPairingSelect(){renderScanDevices();}
+
+function getSelectedDevice(){
+ return devices.find(d=>d.id===document.getElementById("scanDevice").value&&d.active);
+}
+
+function updateActionOptions(){
+ const d=getSelectedDevice();
+ const action=document.getElementById("scanAction");
+ if(!d)return;
+ [...action.options].forEach(o=>{
+  o.disabled=d.permission!=="BOTH"&&d.permission!==o.value;
+ });
+ if(action.selectedOptions[0]?.disabled){
+  action.value=d.permission==="OUT"?"OUT":"IN";
+ }
+}
+
+function loadSchedules(){
+ Object.keys(settings).forEach(k=>document.getElementById(k).value=settings[k]);
+}
+
+function saveSchedules(){
+ Object.keys(settings).forEach(k=>settings[k]=document.getElementById(k).value);
+ saveAll();alert("Attendance schedules saved.");
+}
+
+function checkSchedule(action,session){
+ const prefix=session.toLowerCase();
+ const a=action==="IN"?"In":"Out";
+ const start=settings[prefix+a+"Start"];
+ const end=settings[prefix+a+"End"];
+ const now=new Date();
+ const current=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+ return current>=start&&current<=end;
+}
+
+function getRecordDate(){
+ return new Date().toLocaleDateString("en-CA");
+}
+
+function getRecordTime(){
+ return new Date().toLocaleTimeString();
+}
+
+function submitAttendance(id){
+ id=String(id).trim();
+ const student=students.find(s=>s.id.toLowerCase()===id.toLowerCase());
+ if(!student)return showMessage("Student ID not found.","#b83d3d");
+
+ const device=getSelectedDevice();
+ if(!device)return showMessage("No active scanning device selected.","#b83d3d");
+
+ const action=document.getElementById("scanAction").value;
+ const session=document.getElementById("scanSession").value;
+
+ if(device.permission!=="BOTH"&&device.permission!==action){
+  return showMessage("This device is not permitted to record "+action+".","#b83d3d");
+ }
+
+ if(!checkSchedule(action,session)){
+  return showMessage("Attendance is outside the permitted schedule.","#b83d3d");
+ }
+
+ const date=getRecordDate();
+ const same=records.filter(r=>r.studentId===student.id&&r.date===date&&r.session===session);
+
+ if(action==="IN"&&same.some(r=>r.action==="TIME IN"))
+  return showMessage("TIME IN already recorded for this session.","#b83d3d");
+
+ if(action==="OUT"&&!same.some(r=>r.action==="TIME IN"))
+  return showMessage("TIME IN must be recorded before TIME OUT.","#b83d3d");
+
+ if(action==="OUT"&&same.some(r=>r.action==="TIME OUT"))
+  return showMessage("TIME OUT already recorded for this session.","#b83d3d");
+
+ records.push({
+  date,time:getRecordTime(),studentId:student.id,name:student.name,
+  course:student.course,year:student.year,section:student.section,
+  action:action==="IN"?"TIME IN":"TIME OUT",
+  session,device:device.name,deviceId:device.id
+ });
+
+ saveAll();renderRecords();renderDashboard();
+ showMessage(student.name+" - "+(action==="IN"?"TIME IN":"TIME OUT")+" successfully recorded.","#174c3b");
+}
+
+function showMessage(message,color){
+ const el=document.getElementById("scanMessage");
+ el.textContent=message;el.style.color=color;
+}
+
+function manualScan(){
+ const id=document.getElementById("manualID").value.trim();
+ if(!id)return alert("Enter a student ID.");
+ submitAttendance(id);
+ document.getElementById("manualID").value="";
+}
+
+async function startScanner(){
+ const device=getSelectedDevice();
+ if(!device)return alert("Register or select an active scanning device first.");
+ updateActionOptions();
+ if(!window.Html5Qrcode)return alert("Scanner library could not load. Check your internet connection.");
+
+ try{
+  scanner=new Html5Qrcode("reader");
+  await scanner.start(
+   {facingMode:"environment"},
+   {fps:10,qrbox:{width:250,height:250}},
+   decoded=>{
+    const now=Date.now();
+    if(decoded===lastScan&&now-lastScanTime<2500)return;
+    lastScan=decoded;lastScanTime=now;
+    submitAttendance(decoded);
+   },
+   ()=>{}
+  );
+  showMessage("Camera scanner is running.","#174c3b");
+ }catch(e){
+  showMessage("Camera error: "+e+". Allow camera access and use HTTPS or localhost.","#b83d3d");
+ }
+}
+
+async function stopScanner(){
+ if(scanner){
+  try{if(scanner.isScanning)await scanner.stop();}catch(e){}
+  try{scanner.clear();}catch(e){}
+  scanner=null;
+ }
+}
+
+function renderRecords(){
+ const body=document.getElementById("recordTable");
+ if(!body)return;
+ body.innerHTML="";
+ const q=(document.getElementById("recordSearch")?.value||"").toLowerCase();
+ const date=document.getElementById("recordDate")?.value||"";
+ const type=document.getElementById("recordType")?.value||"";
+
+ records.filter(r=>
+  (r.name+" "+r.studentId).toLowerCase().includes(q)&&
+  (!date||r.date===date)&&(!type||r.action===type)
+ ).slice().reverse().forEach(r=>{
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.time)}</td>
+  <td>${esc(r.studentId)}</td><td>${esc(r.name)}</td><td>${esc(r.course)}</td>
+  <td>${esc(r.year)} / ${esc(r.section)}</td><td>${esc(r.action)}</td>
+  <td>${esc(r.session)}</td><td>${esc(r.device)}</td>`;
+  body.appendChild(tr);
+ });
+}
+
+function exportRecords(){
+ const data=records.map(r=>({
+  Date:r.date,Time:r.time,StudentID:r.studentId,Name:r.name,
+  Course:r.course,Year:r.year,Section:r.section,Action:r.action,
+  Session:r.session,Device:r.device,DeviceID:r.deviceId
+ }));
+ const ws=XLSX.utils.json_to_sheet(data);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Attendance");
+ XLSX.writeFile(wb,"Attendance_Records.xlsx");
+}
+
+function clearRecords(){
+ if(!confirm("Are you sure you want to delete all attendance records?"))return;
+ records=[];saveAll();renderRecords();renderDashboard();
+}
+
+window.addEventListener("DOMContentLoaded",()=>{
+ if(sessionStorage.getItem("qrams_login")==="yes"){
+  document.getElementById("navigation").classList.remove("hidden");
+  showPage("dashboard");
+ }
+ processPairing();
+});
+
+document.getElementById("scanDevice").addEventListener("change",updateActionOptions);
+document.getElementById("scanAction").addEventListener("change",()=>{
+ const d=getSelectedDevice();if(!d)return;
+ if(d.permission!=="BOTH"&&d.permission!==document.getElementById("scanAction").value)
+  updateActionOptions();
+});
+</script>
+</body>
+</html>
